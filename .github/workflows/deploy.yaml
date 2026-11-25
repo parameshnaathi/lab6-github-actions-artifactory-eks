@@ -1,0 +1,179 @@
+name: Build and Deploy to EKS
+
+on:
+
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+
+permissions:
+  contents: read
+  id-token: write
+
+
+concurrency:
+
+  group: arrise-dev-deployment
+
+  cancel-in-progress: false
+
+
+env:
+
+  APP_NAME: arrise-cicd
+
+  K8S_NAMESPACE: arrise-dev
+
+
+jobs:
+
+  build-and-deploy:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+
+        with:
+          python-version: "3.13"
+
+
+      - name: Validate Python application
+        run: |
+          python -m py_compile app/app.py
+
+
+      - name: Set image variables
+        run: |
+
+          IMAGE_TAG="${{ github.run_number }}"
+
+          IMAGE_URI="${{ vars.JFROG_REGISTRY }}/${{ vars.JFROG_DOCKER_REPO }}/${APP_NAME}:${IMAGE_TAG}"
+
+          echo "IMAGE_TAG=${IMAGE_TAG}" >> "$GITHUB_ENV"
+
+          echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
+
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t "${IMAGE_URI}" \
+            .
+
+
+      - name: Login to JFrog Artifactory
+        run: |
+
+          echo "${{ secrets.JFROG_ACCESS_TOKEN }}" |
+          docker login \
+            "${{ vars.JFROG_REGISTRY }}" \
+            --username "${{ secrets.JFROG_USER }}" \
+            --password-stdin
+
+
+      - name: Push Docker image
+        run: |
+          docker push "${IMAGE_URI}"
+
+
+      - name: Configure AWS credentials using OIDC
+
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+
+        with:
+
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+
+          aws-region: ${{ vars.AWS_REGION }}
+
+
+      - name: Verify AWS identity
+        run: |
+          aws sts get-caller-identity
+
+
+      - name: Configure EKS kubeconfig
+        run: |
+
+          aws eks update-kubeconfig \
+            --region "${{ vars.AWS_REGION }}" \
+            --name "${{ vars.EKS_CLUSTER }}"
+
+
+      - name: Verify Kubernetes access
+        run: |
+
+          kubectl get nodes
+
+
+      - name: Render Kubernetes deployment
+        run: |
+
+          mkdir -p rendered
+
+          sed \
+            -e "s|IMAGE_PLACEHOLDER|${IMAGE_URI}|g" \
+            -e "s|VERSION_PLACEHOLDER|${IMAGE_TAG}|g" \
+            k8s/deployment.yaml \
+            > rendered/deployment.yaml
+
+
+      - name: Deploy to Kubernetes
+        run: |
+
+          kubectl apply \
+            -f k8s/namespace.yaml
+
+          kubectl apply \
+            -f k8s/service.yaml
+
+          kubectl apply \
+            -f rendered/deployment.yaml
+
+
+      - name: Verify rollout
+        run: |
+
+          kubectl rollout status \
+            deployment/${APP_NAME} \
+            -n ${K8S_NAMESPACE} \
+            --timeout=180s
+
+
+      - name: Show deployed Pods
+        run: |
+
+          kubectl get pods \
+            -n ${K8S_NAMESPACE} \
+            -o wide
+
+
+      - name: Smoke test
+        run: |
+
+          kubectl run smoke-test-${{ github.run_number }} \
+            -n ${K8S_NAMESPACE} \
+            --image=curlimages/curl \
+            --restart=Never \
+            --rm \
+            -i \
+            -- \
+            curl -f \
+            http://${APP_NAME}/health
+
+
+      - name: Logout from JFrog
+        if: always()
+
+        run: |
+          docker logout "${{ vars.JFROG_REGISTRY }}" || true
