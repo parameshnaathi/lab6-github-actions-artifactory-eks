@@ -26,29 +26,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Show GitHub OIDC claims
-        env:
-            AUDIENCE: sts.amazonaws.com
-
-        run: |
-            TOKEN_JSON=$(curl -s \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE")
-
-            ID_TOKEN=$(echo "$TOKEN_JSON" | jq -r '.value')
-
-            echo "$ID_TOKEN" |
-            awk -F. '{print $2}' |
-            base64 -d 2>/dev/null |
-            jq '{
-                sub,
-                aud,
-                repository,
-                repository_id,
-                repository_owner,
-                repository_owner_id,
-                ref
-            }'
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.1
+        with:
+            role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+            aws-region: us-east-1
 
       - name: Setup Python
         uses: actions/setup-python@v7
