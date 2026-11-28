@@ -104,6 +104,19 @@ jobs:
         run: |
           kubectl get nodes
 
+      - name: Create namespace
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+
+      - name: Create JFrog image pull secret
+        run: |
+          kubectl create secret docker-registry jfrog-registry-secret \
+            --namespace "${K8S_NAMESPACE}" \
+            --docker-server="${{ vars.JFROG_REGISTRY }}" \
+            --docker-username="${{ secrets.JFROG_USER }}" \
+            --docker-password="${{ secrets.JFROG_ACCESS_TOKEN }}" \
+            --dry-run=client \
+            -o yaml | kubectl apply -f -
 
       - name: Render Kubernetes deployment
         run: |

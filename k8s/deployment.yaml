@@ -28,12 +28,12 @@ spec:
 
     spec:
 
+      imagePullSecrets:
+        - name: jfrog-registry-secret
+
       containers:
-
         - name: arrise-cicd
-
           image: IMAGE_PLACEHOLDER
-
           ports:
             - containerPort: 8080
 
