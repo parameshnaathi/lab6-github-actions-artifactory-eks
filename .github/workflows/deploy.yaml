@@ -32,9 +32,6 @@ jobs:
             role-to-assume: ${{ vars.AWS_ROLE_ARN }}
             aws-region: us-east-1
 
-      - name: Verify AWS identity
-        run: aws sts get-caller-identity
-
       - name: Setup Python
         uses: actions/setup-python@v7
 
@@ -98,7 +95,6 @@ jobs:
 
       - name: Configure EKS kubeconfig
         run: |
-
           aws eks update-kubeconfig \
             --region "${{ vars.AWS_REGION }}" \
             --name "${{ vars.EKS_CLUSTER }}"
@@ -106,13 +102,12 @@ jobs:
 
       - name: Verify Kubernetes access
         run: |
-
           kubectl get nodes
 
 
       - name: Render Kubernetes deployment
         run: |
-
+        
           mkdir -p rendered
 
           sed \
@@ -120,7 +115,6 @@ jobs:
             -e "s|VERSION_PLACEHOLDER|${IMAGE_TAG}|g" \
             k8s/deployment.yaml \
             > rendered/deployment.yaml
-
 
       - name: Deploy to Kubernetes
         run: |
