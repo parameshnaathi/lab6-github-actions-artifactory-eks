@@ -88,6 +88,16 @@ jobs:
             -t "${IMAGE_URI}" \
             .
 
+      - name: Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@v0.36.0
+
+        with:
+          image-ref: ${IMAGE_URI}
+          format: table
+          exit-code: "0"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"
 
       - name: Login to JFrog Artifactory
         run: |
