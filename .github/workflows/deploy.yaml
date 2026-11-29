@@ -187,6 +187,59 @@ jobs:
             -n ${K8S_NAMESPACE} \
             --timeout=180s
 
+      - name: Verify Kubernetes service endpoints
+        run: |
+
+          kubectl get svc \
+            ${APP_NAME} \
+            -n ${K8S_NAMESPACE}
+
+          kubectl get endpointslice \
+            -n ${K8S_NAMESPACE} \
+            -l kubernetes.io/service-name=${APP_NAME} \
+            -o wide
+
+
+      - name: End-to-End application test
+        run: |
+
+          kubectl run e2e-test-${{ github.run_number }} \
+            -n ${K8S_NAMESPACE} \
+            --image=curlimages/curl:latest \
+            --restart=Never \
+            --rm \
+            -i \
+            --env="EXPECTED_VERSION=${IMAGE_TAG}" \
+            -- \
+            sh -c '
+              set -e
+
+              HEALTH=$(curl -fsS http://${APP_NAME}/health)
+
+              echo "Health response: ${HEALTH}"
+
+              test "${HEALTH}" = "healthy"
+
+
+              RESPONSE=$(curl -fsS http://${APP_NAME}/)
+
+              echo "Application response:"
+              echo "${RESPONSE}"
+
+
+              # echo "${RESPONSE}" |
+              #   grep -q "\"application\": \"arrise-cicd\""
+
+              echo "${RESPONSE}" |
+                grep -q "\"application\": \"wrong-app\""
+
+
+              echo "${RESPONSE}" |
+                grep -q "\"version\": \"${EXPECTED_VERSION}\""
+
+
+              echo "E2E TEST PASSED"
+            '
 
       - name: Show deployed Pods
         run: |
