@@ -9,7 +9,7 @@ def test_health_endpoint():
         "/health"
     )
 
-    assert status == 201
+    assert status == 200
 
     assert content_type == "text/plain"
 
