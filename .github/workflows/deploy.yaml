@@ -34,9 +34,23 @@ jobs:
 
       - name: Setup Python
         uses: actions/setup-python@v7
-
         with:
           python-version: "3.13"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install \
+            --upgrade pip
+          python -m pip install \
+            -r requirements-dev.txt
+
+      - name: Run unit tests
+        run: |
+          python -m pytest \
+            -v \
+            --cov=app \
+            --cov-report=term-missing \
+            --cov-report=xml
 
       - name: Validate Python application
         run: |

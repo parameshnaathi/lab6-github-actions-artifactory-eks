@@ -4,36 +4,77 @@ import os
 import json
 
 
+def build_response(path, hostname=None, version=None):
+
+    hostname = hostname or socket.gethostname()
+
+    version = version or os.getenv(
+        "APP_VERSION",
+        "unknown"
+    )
+
+    if path == "/health":
+
+        return (
+            200,
+            "text/plain",
+            b"healthy"
+        )
+
+    if path == "/":
+
+        response = {
+            "application": "arrise-cicd",
+            "hostname": hostname,
+            "version": version
+        }
+
+        return (
+            200,
+            "application/json",
+            json.dumps(response).encode()
+        )
+
+    return (
+        404,
+        "text/plain",
+        b"not found"
+    )
+
+
 class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
 
-        if self.path == "/health":
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b"healthy")
-            return
+        status_code, content_type, body = build_response(
+            self.path
+        )
 
-        if self.path == "/":
-            response = {
-                "application": "arrise-cicd",
-                "hostname": socket.gethostname(),
-                "version": os.getenv("APP_VERSION", "unknown")
-            }
+        self.send_response(status_code)
 
-            body = json.dumps(response).encode()
+        self.send_header(
+            "Content-Type",
+            content_type
+        )
 
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(body)
-            return
-
-        self.send_response(404)
         self.end_headers()
 
+        self.wfile.write(body)
 
-HTTPServer(
-    ("0.0.0.0", 8080),
-    Handler
-).serve_forever()
+
+def run_server():
+
+    server = HTTPServer(
+        ("0.0.0.0", 8080),
+        Handler
+    )
+
+    print(
+        "arrise-cicd listening on port 8080"
+    )
+
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    run_server()
