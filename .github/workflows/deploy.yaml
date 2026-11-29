@@ -92,7 +92,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
 
         with:
-          image-ref: ${IMAGE_URI}
+          image-ref: ${{ env.IMAGE_URI }}
           format: table
           exit-code: "0"
           ignore-unfixed: true
