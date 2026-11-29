@@ -30,7 +30,7 @@ spec:
 
       imagePullSecrets:
         - name: jfrog-registry-secret
-
+ 
       containers:
         - name: arrise-cicd
           image: IMAGE_PLACEHOLDER
@@ -38,7 +38,6 @@ spec:
             - containerPort: 8080
 
           env:
-
             - name: APP_VERSION
               value: "VERSION_PLACEHOLDER"
 
